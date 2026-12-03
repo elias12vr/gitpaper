@@ -7,8 +7,8 @@ La idea es tener algo parecido al selector de fondos de Ryoku (Iris), pero funci
 ## Características
 
 - Añade repositorios de GitHub por URL, incluidas carpetas concretas:
-  - `https://github.com/Joao2Pereira1/Wallpapers/tree/main/Animes`
-  - `https://github.com/dharmx/walls`
+  - `https://github.com/TU_USUARIO/TUS_FONDOS`
+  - `https://github.com/TU_USUARIO/TUS_FONDOS/tree/main/Anime`
 - Navegación por carpetas dentro del repositorio, con migas de pan y botón de volver.
 - Cuadrícula de miniaturas con búsqueda por nombre.
 - Vista previa a tamaño completo antes de aplicar.
@@ -75,12 +75,19 @@ Atajos:
 - `F9`: mostrar u ocultar la barra lateral.
 - `Ctrl+,`: preferencias.
 
-### Repositorios de ejemplo
+### Ejemplos de URLs
 
-- `https://github.com/Joao2Pereira1/Wallpapers/tree/main/Animes` — colección de anime.
-- `https://github.com/dharmx/walls` — wallpapers variados, organizados por carpetas.
-- `https://github.com/FrenzyExists/wallpapers` — otra colección grande.
-- `https://github.com/michaelScopic/Wallpapers` — wallpapers de anime y otros.
+Gitpaper acepta el repositorio completo, una carpeta o una imagen concreta:
+
+```text
+https://github.com/TU_USUARIO/TUS_FONDOS
+https://github.com/TU_USUARIO/TUS_FONDOS/tree/main/Anime
+https://github.com/TU_USUARIO/TUS_FONDOS/blob/main/Anime/fondo.jpg
+https://raw.githubusercontent.com/TU_USUARIO/TUS_FONDOS/main/Anime/fondo.jpg
+https://api.github.com/repos/TU_USUARIO/TUS_FONDOS/contents/Anime
+```
+
+Sustituye `TU_USUARIO`, `TUS_FONDOS` y `Anime` por los datos de tu repositorio. Sirve cualquier repositorio público de GitHub que tenga imágenes, no hace falta que sea tuyo.
 
 Gitpaper funciona con cualquier repositorio público de GitHub que tenga imágenes en `.jpg`, `.jpeg`, `.png`, `.webp`, `.gif`, `.bmp`, `.avif`, `.jxl`, `.tif` o `.tiff`.
 
