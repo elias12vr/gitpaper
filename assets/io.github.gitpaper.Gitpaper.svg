@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3a1e63"/>
+      <stop offset="0.55" stop-color="#1d2c63"/>
+      <stop offset="1" stop-color="#0c223d"/>
+    </linearGradient>
+    <linearGradient id="mountain" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9fe6d8"/>
+      <stop offset="1" stop-color="#4aa6a1"/>
+    </linearGradient>
+    <linearGradient id="mountain-dark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5d7fd6"/>
+      <stop offset="1" stop-color="#334b9e"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#background)"/>
+  <circle cx="89" cy="39" r="13" fill="#ffd479"/>
+  <circle cx="89" cy="39" r="19" fill="#ffd479" opacity="0.12"/>
+
+  <path d="M14 96 L42 55 L60 80 L72 64 L114 108 L14 108 Z" fill="url(#mountain)" opacity="0.95"/>
+  <path d="M14 108 L50 72 L64 90 L82 67 L114 108 Z" fill="url(#mountain-dark)"/>
+  <path d="M14 108 L114 108 L114 116 L14 116 Z" fill="#0a1729" opacity="0.55"/>
+
+  <g filter="url(#shadow)">
+    <circle cx="93" cy="93" r="22" fill="#f6f3ff"/>
+    <g stroke="#2b2050" stroke-width="4" stroke-linecap="round" fill="none">
+      <path d="M86 101 L86 84"/>
+      <path d="M86 90 C86 82 100 84 100 76"/>
+    </g>
+    <circle cx="86" cy="80" r="4.5" fill="#2b2050"/>
+    <circle cx="86" cy="104" r="4.5" fill="#2b2050"/>
+    <circle cx="100" cy="73" r="4.5" fill="#2b2050"/>
+  </g>
+</svg>

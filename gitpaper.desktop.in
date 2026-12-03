@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Gitpaper
+GenericName=Explorador de fondos
+Comment=Explora y aplica fondos de pantalla desde repositorios de GitHub
+Exec="@EXEC@"
+Icon=@ICON@
+Terminal=false
+Categories=Graphics;2DGraphics;GNOME;GTK;
+Keywords=wallpaper;background;fondo;fondos;github;anime;
+StartupNotify=true
+StartupWMClass=io.github.gitpaper.Gitpaper
