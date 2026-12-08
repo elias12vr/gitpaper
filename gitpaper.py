@@ -327,6 +327,8 @@ class GitpaperWindow(Adw.ApplicationWindow):
         self._load_generation = 0
         self._sidebar_guard = False
         self._applying = False
+        self._history: list[tuple[Repo, str]] = []
+        self._history_index = -1
 
         self._build_actions()
         self._build_ui()
@@ -338,6 +340,8 @@ class GitpaperWindow(Adw.ApplicationWindow):
     def _build_actions(self) -> None:
         actions = [
             ("add-repo", self._show_add_dialog, ["<Control>n"]),
+            ("back", lambda *_: self._go_back(), ["<Alt>Left"]),
+            ("forward", lambda *_: self._go_forward(), ["<Alt>Right"]),
             ("refresh", lambda *_: self._refresh(), ["<Control>r", "F5"]),
             ("preferences", self._show_preferences, ["<Control>comma"]),
             ("about", self._show_about, []),
@@ -523,10 +527,10 @@ class GitpaperWindow(Adw.ApplicationWindow):
         self.none_page.set_icon_name("folder-open-symbolic")
         self.none_page.set_title("Esta carpeta no tiene imágenes")
         self.none_page.set_description("Prueba con otra carpeta o vuelve atrás.")
-        self.none_back_button = Gtk.Button(label="Volver")
+        self.none_back_button = Gtk.Button(label="Volver atrás")
         self.none_back_button.add_css_class("pill")
         self.none_back_button.set_halign(Gtk.Align.CENTER)
-        self.none_back_button.connect("clicked", lambda *_: self._go_up())
+        self.none_back_button.connect("clicked", lambda *_: self._go_back())
         self.none_page.set_child(self.none_back_button)
         return self.none_page
 
@@ -540,16 +544,25 @@ class GitpaperWindow(Adw.ApplicationWindow):
         pathbar.set_margin_end(16)
         self.back_button = Gtk.Button(icon_name="go-previous-symbolic")
         self.back_button.add_css_class("flat")
-        self.back_button.set_tooltip_text("Carpeta anterior")
-        self.back_button.connect("clicked", lambda *_: self._go_up())
-        self.path_label = Gtk.Label(xalign=0)
-        self.path_label.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
-        self.path_label.set_hexpand(True)
+        self.back_button.set_tooltip_text("Atrás (Alt+←)")
+        self.back_button.connect("clicked", lambda *_: self._go_back())
+        self.forward_button = Gtk.Button(icon_name="go-next-symbolic")
+        self.forward_button.add_css_class("flat")
+        self.forward_button.set_tooltip_text("Adelante (Alt+→)")
+        self.forward_button.connect("clicked", lambda *_: self._go_forward())
+        self.path_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
+        self.path_box.set_valign(Gtk.Align.CENTER)
+        self.path_scroller = Gtk.ScrolledWindow()
+        self.path_scroller.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
+        self.path_scroller.set_propagate_natural_height(True)
+        self.path_scroller.set_hexpand(True)
+        self.path_scroller.set_child(self.path_box)
         self.count_label = Gtk.Label()
         self.count_label.add_css_class("caption")
         self.count_label.add_css_class("dim-label")
         pathbar.append(self.back_button)
-        pathbar.append(self.path_label)
+        pathbar.append(self.forward_button)
+        pathbar.append(self.path_scroller)
         pathbar.append(self.count_label)
         page.append(pathbar)
 
@@ -718,6 +731,7 @@ class GitpaperWindow(Adw.ApplicationWindow):
                 return
             was_current = self.current_repo is not None and self.current_repo.key == repo.key
             self.config.remove_repo(repo)
+            self._forget_repo_history(repo)
             self._refresh_sidebar()
             self._toast("Repositorio eliminado")
             if not was_current and self.current_repo is not None:
@@ -743,9 +757,17 @@ class GitpaperWindow(Adw.ApplicationWindow):
 
     # ------------------------------------------------------------ repo load
 
-    def _load_repo(self, repo: Repo, path: str | None = None, remember: bool = True) -> None:
+    def _load_repo(
+        self,
+        repo: Repo,
+        path: str | None = None,
+        remember: bool = True,
+        record: bool = True,
+    ) -> None:
         self.current_repo = repo
         self.current_path = repo.path if path is None else path.strip("/")
+        if record:
+            self._record_history(repo, self.current_path)
         if remember:
             self.config.last_repo = repo.key
 
@@ -838,7 +860,7 @@ class GitpaperWindow(Adw.ApplicationWindow):
                 if self.current_path
                 else "Este repositorio no contiene imágenes compatibles."
             )
-            parent = parent_path(self.current_path, root_path)
+            parent = parent_path(self.current_path, "")
             self.none_back_button.set_visible(parent is not None)
             self._show_page("none")
 
@@ -874,23 +896,70 @@ class GitpaperWindow(Adw.ApplicationWindow):
 
         self.folders_scroller.set_visible(bool(folders))
 
+    def _clear_path_box(self) -> None:
+        child = self.path_box.get_first_child()
+        while child is not None:
+            next_child = child.get_next_sibling()
+            self.path_box.remove(child)
+            child = next_child
+
+    def _add_path_crumb(self, label: str, target: str | None, current: bool) -> None:
+        if self.path_box.get_first_child() is not None:
+            separator = Gtk.Label(label="›")
+            separator.add_css_class("dim-label")
+            self.path_box.append(separator)
+
+        if current or target is None:
+            text = Gtk.Label(label=label, xalign=0)
+            text.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
+            text.set_max_width_chars(30)
+            text.add_css_class("wall-name")
+            self.path_box.append(text)
+            return
+
+        button = Gtk.Button()
+        button.add_css_class("flat")
+        text = Gtk.Label(label=label, xalign=0)
+        text.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
+        text.set_max_width_chars(30)
+        button.set_child(text)
+        button.set_tooltip_text(target)
+        button.connect(
+            "clicked",
+            lambda _button, path=target: self._open_folder(path),
+        )
+        self.path_box.append(button)
+
+    def _scroll_path_to_end(self) -> bool:
+        adjustment = self.path_scroller.get_hadjustment()
+        if adjustment is not None:
+            adjustment.set_value(
+                max(adjustment.get_lower(), adjustment.get_upper() - adjustment.get_page_size())
+            )
+        return False
+
     def _update_pathbar(self, images: int | None = None, folders: int | None = None) -> None:
         repo = self.current_repo
         if repo is None:
-            self.path_label.set_text("")
             self.count_label.set_text("")
             self.back_button.set_sensitive(False)
+            self.forward_button.set_sensitive(False)
             return
 
-        parts = [repo.display_name]
-        if self.current_path:
-            parts.extend(part for part in self.current_path.split("/") if part)
-        text = "  ›  ".join(parts)
-        self.path_label.set_text(text)
-        self.path_label.set_tooltip_text(text)
+        self._clear_path_box()
+        parts = [part for part in self.current_path.split("/") if part]
+        self._add_path_crumb(repo.display_name, repo.path, not parts)
+        accumulated: list[str] = []
+        for index, part in enumerate(parts):
+            accumulated.append(part)
+            target = "/".join(accumulated)
+            self._add_path_crumb(part, target, index == len(parts) - 1)
+        self.path_scroller.set_tooltip_text(
+            repo.display_name + ("  ›  " + "  ›  ".join(parts) if parts else "")
+        )
 
-        parent = parent_path(self.current_path, repo.path)
-        self.back_button.set_sensitive(parent is not None)
+        self.back_button.set_sensitive(self._can_go_back())
+        self.forward_button.set_sensitive(self._can_go_forward())
         if images is not None:
             pieces = [f"{images} fondo" if images == 1 else f"{images} fondos"]
             if folders:
@@ -918,7 +987,7 @@ class GitpaperWindow(Adw.ApplicationWindow):
         repo = self.current_repo
         if repo is None:
             return
-        parent = parent_path(self.current_path, repo.path)
+        parent = parent_path(self.current_path, "")
         if parent is not None:
             self._load_repo(repo, parent, remember=False)
 
@@ -927,7 +996,74 @@ class GitpaperWindow(Adw.ApplicationWindow):
         if repo is None:
             self._restore_last_repo()
             return
-        self._load_repo(repo, self.current_path, remember=False)
+        self._load_repo(repo, self.current_path, remember=False, record=False)
+
+    # ----------------------------------------------------------- navegación
+
+    def _record_history(self, repo: Repo, path: str) -> None:
+        path = path.strip("/")
+        if 0 <= self._history_index < len(self._history):
+            current_repo, current_path = self._history[self._history_index]
+            if current_repo is repo and current_path == path:
+                return
+        del self._history[self._history_index + 1 :]
+        self._history.append((repo, path))
+        self._history_index = len(self._history) - 1
+
+    def _forget_repo_history(self, repo: Repo) -> None:
+        kept: list[tuple[Repo, str]] = []
+        new_index = -1
+        for index, entry in enumerate(self._history):
+            if entry[0] is repo:
+                continue
+            kept.append(entry)
+            if index <= self._history_index:
+                new_index = len(kept) - 1
+        self._history = kept
+        self._history_index = new_index
+        self._update_pathbar()
+
+    def _history_entry(self, index: int) -> tuple[Repo, str] | None:
+        if not 0 <= index < len(self._history):
+            return None
+        repo, path = self._history[index]
+        if self.config.find_repo(repo.key) is None:
+            return None
+        return repo, path
+
+    def _can_go_back(self) -> bool:
+        if self._history_index > 0:
+            return True
+        return (
+            self.current_repo is not None
+            and parent_path(self.current_path, "") is not None
+        )
+
+    def _can_go_forward(self) -> bool:
+        return self._history_index + 1 < len(self._history)
+
+    def _go_back(self) -> None:
+        if self._history_index > 0:
+            self._history_index -= 1
+            entry = self._history_entry(self._history_index)
+            if entry is None:
+                self._go_back()
+                return
+            repo, path = entry
+            self._load_repo(repo, path, remember=False, record=False)
+            return
+        self._go_up()
+
+    def _go_forward(self) -> None:
+        if self._history_index + 1 >= len(self._history):
+            return
+        self._history_index += 1
+        entry = self._history_entry(self._history_index)
+        if entry is None:
+            self._go_forward()
+            return
+        repo, path = entry
+        self._load_repo(repo, path, remember=False, record=False)
 
     # ----------------------------------------------------------- thumbnails
 
